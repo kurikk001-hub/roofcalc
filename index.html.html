@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<title>റൂഫ് വർക്ക് കാൽക്കുലേറ്റർ</title>
+<meta name="claude:search" content="Malayalam hip roof calculator for tile (ഓട്) and sheet roofs: rafter, hip, jack, ridge, purlin pipe lengths and counts, tiles, sheets and ridge pieces, in feet, inch, cm, mm or meter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="റൂഫ് കണക്ക്">
+<style>
+:root{--bg:#fff;--fg:#1b1b1b;--card:#f3f1ec;--line:#d6d2c8;--acc:#b5470f;--accfg:#fff;--mut:#666;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161512;--fg:#f2efe8;--card:#24221d;--line:#3a372f;--acc:#e8844a;--accfg:#1b1b1b;--mut:#aaa}}
+:root[data-theme="dark"]{--bg:#161512;--fg:#f2efe8;--card:#24221d;--line:#3a372f;--acc:#e8844a;--accfg:#1b1b1b;--mut:#aaa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,"Noto Sans Malayalam","Malayalam Sangam MN",sans-serif}
+main{max-width:660px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0 10px}h3{margin:10px 0 4px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.types{display:flex;gap:8px;margin-bottom:6px}
+.types button{flex:1;padding:11px;font:inherit;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--fg)}
+.types button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.row{display:flex;gap:6px;align-items:center;margin:7px 0}
+.row label{flex:1 1 38%}
+input,select{font:inherit;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+input[type=number]{flex:1 1 25%;width:100%}
+select{flex:0 1 auto;max-width:48%}
+.out{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-size:13px}small,.msg{color:var(--mut)}
+.k{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.big{font-weight:700;color:var(--acc)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>റൂഫ് വർക്ക് കാൽക്കുലേറ്റർ</h1>
+<div class="card">
+ <div class="types"><button id="bt" class="on">ഓട്</button><button id="bs">ഷീറ്റ്</button></div>
+ <div class="row"><select id="sm"><option value="out">പുറം അളവ് (തള്ളിച്ച ഉൾപ്പെടെ)</option><option value="utt">ഉത്തരത്തിന്റെ അളവ്</option></select></div>
+ <div id="base"></div>
+ <div class="row"><label for="S">സ്ലോപ്പ് (ഡിഗ്രി)</label><input id="S" type="number" inputmode="decimal" step="any" value="34"><span>°</span></div>
+ <div id="gT"></div><div id="gS" class="hide"></div>
+ <div class="row"><label>കഴുക്കോൽ പൈപ്പ് വലിപ്പം</label><input id="RP1" type="number" step="any" value="3"><span>×</span><input id="RP2" type="number" step="any" value="1.5"><select id="uRP1"></select></div>
+ <div id="shop"></div>
+</div>
+<div class="card hide" id="tileBox">
+ <label><input type="checkbox" id="pT"> <b>പട്ടിക കണക്കാക്കണം</b></label>
+ <div id="tileIn" class="hide"></div>
+</div>
+<div class="card hide" id="sheetBox"><b>ഷീറ്റ്, പട്ടിക, റിഡ്ജ്</b><div id="sheetIn"></div></div>
+<div class="card">
+ <div class="row"><label for="ur">ഫലത്തിന്റെ അളവ്</label><select id="ur"></select></div>
+ <div id="res" class="out"></div>
+</div>
+</main>
+<script>
+const U={ft:1,in:1/12,cm:1/30.48,mm:1/304.8,m:3.28084},LB={ft:"അടി",in:"ഇഞ്ച്",cm:"സെ.മീ",mm:"mm",m:"മീറ്റർ"},DC={ft:2,in:1,cm:1,mm:0,m:2};
+const $=i=>document.getElementById(i);
+const opt=u=>Object.keys(U).map(k=>`<option value="${k}"${k==u?" selected":""}>${LB[k]}</option>`).join("");
+const row=(id,l,v,u)=>`<div class="row"><label for="${id}">${l}</label><input id="${id}" type="number" inputmode="decimal" step="any" value="${v}"><select id="u${id}">${opt(u)}</select></div>`;
+const sp=(id,v,u,m)=>`<div class="row"><select id="m${id}"><option value="in">ഉള്ളിൽ→ഉള്ളിലേക്ക് ഗ്യാപ്പ്</option><option value="out">പുറത്ത്→ഉള്ളിലേക്ക് ഗ്യാപ്പ്</option><option value="count">${m}</option></select><input id="${id}" type="number" inputmode="decimal" step="any" value="${v}"><select id="u${id}">${opt(u)}</select></div>`;
+const g1m=`<div class="row"><label>ഒന്നാമത്→രണ്ടാമത്</label><select id="mg1"><option value="in">ഉള്ളിൽ→ഉള്ളിലേക്ക്</option><option value="out">പുറത്ത്→ഉള്ളിലേക്ക്</option></select></div>`;
+$("base").innerHTML=row("L","നീളം",44,"ft")+row("W","വീതി",36,"ft")+row("O","തള്ളിച്ച (എല്ലാ വശത്തും)",3,"ft");
+$("gT").innerHTML=row("G","കഴുക്കോൽ ഗ്യാപ്പ് (പരമാവധി)",3,"ft");
+$("gS").innerHTML=row("GN","ഗ്യാപ്പ് കുറഞ്ഞത്",5,"ft")+row("GX","ഗ്യാപ്പ് പരമാവധി",6,"ft");
+$("shop").innerHTML=row("SR","കടയിലെ പൈപ്പ് (കഴുക്കോൽ)",20,"ft");
+$("tileIn").innerHTML=row("w1","ഒന്നാമത്തെ പട്ടിക വീതി",0.75,"in")+row("wL","അവസാനത്തെ പട്ടിക വീതി",0.75,"in")+row("wi","ഇടയിലുള്ള പട്ടിക വീതി",1.5,"in")+row("g1","ഒന്നാമത്→രണ്ടാമത് അളവ്",9.5,"in")+g1m+sp("vT",12,"in","ഇടയിലുള്ള പട്ടികകളുടെ എണ്ണം")+row("dL","അവസാനത്തെ പട്ടിക അറ്റത്ത് നിന്ന് താഴേക്ക്",1,"in")+row("SPT","കടയിലെ പൈപ്പ് (പട്ടിക)",20,"ft")+row("tw","ഓടിന്റെ വീതി",8,"in")+row("cl","മൂല ഓടിന്റെ നീളം",14,"in");
+$("sheetIn").innerHTML=row("pj","ഷീറ്റിന്റെ ഇറക്കം (തള്ള്)",6,"in")+row("sw","ഷീറ്റിന്റെ വീതി",1,"m")+row("wp","പട്ടികയുടെ വീതി",1.5,"in")+row("sd","മുകളിൽ നിന്ന് ഒന്നാമത്തേത് താഴേക്ക്",4.5,"in")+sp("vS",30,"in","ആകെ പട്ടികയുടെ എണ്ണം")+row("SPS","കടയിലെ പൈപ്പ് (പട്ടിക)",20,"ft")+row("rl","റിഡ്ജ് ഷീറ്റിന്റെ നീളം",8,"ft")+row("ro","റിഡ്ജ് ഓവർലാപ്പ്",6,"in");
+$("uRP1").innerHTML=opt("in");$("ur").innerHTML=opt("ft");
+$("mvS").value="out";
+let tile=true;
+const v=id=>parseFloat($(id).value)*U[$("u"+id).value];
+function setType(t){tile=t;$("bt").classList.toggle("on",t);$("bs").classList.toggle("on",!t);
+ $("S").value=t?34:27;$("tileBox").classList.toggle("hide",!t);$("sheetBox").classList.toggle("hide",t);
+ $("gT").classList.toggle("hide",!t);$("gS").classList.toggle("hide",t);calc();}
+$("bt").onclick=()=>setType(true);$("bs").onclick=()=>setType(false);
+$("pT").onchange=()=>{$("tileIn").classList.toggle("hide",!$("pT").checked);calc()};
+document.querySelector("main").addEventListener("input",calc);document.querySelector("main").addEventListener("change",calc);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+function purlin(centers,Ls,A,B){ // centers measured from eave (inches), Ls inches, A,B outer ft
+ let t=0;centers.forEach(s=>{t+=2*(Math.max(0,A-B*s/Ls)+Math.max(0,B-B*s/Ls))});return t;}
+function calc(){
+ const res=$("res");["vT","vS"].forEach(i=>{$("u"+i).style.display=$("m"+i).value=="count"?"none":""});
+ let L=v("L"),W=v("W"),O=v("O"),S=parseFloat($("S").value);if(isNaN(O))O=0;
+ if(!(L>0&&W>0&&S>0&&S<89)){res.innerHTML='<p class="msg">എല്ലാ അളവുകളും നൽകൂ.</p>';return;}
+ const ru=$("ur").value,f=x=>(x/U[ru]).toFixed(DC[ru])+" "+LB[ru];
+ let a=Math.max(L,W),b=Math.min(L,W),ua,ub;
+ if($("sm").value=="utt"){ua=a;ub=b;a+=2*O;b+=2*O}else{ua=a-2*O;ub=b-2*O}
+ if(!(ub>0)){res.innerHTML='<p class="msg">തള്ളിച്ച അളവിനേക്കാൾ വലുതാണ്.</p>';return;}
+ const r=a-b,R=b/2,th=S*Math.PI/180,c=Math.cos(th),t=Math.tan(th);
+ const main=R/c,hip=R*Math.sqrt(2+t*t);
+ const maxG=tile?v("G"):v("GX");let minG=tile?0:v("GN");if(!(minG>0))minG=maxG;
+ if(!(maxG>0)){res.innerHTML='<p class="msg">ഗ്യാപ്പ് നൽകൂ.</p>';return;}
+ let n=1;while(b/n>maxG+1e-9&&n<999)n+=2;
+ const j=(n-1)/2,gw=b/n,xs=[];for(let k=1;k<=j;k++)xs.push(gw*k);
+ const rem=a-2*(j?xs[j-1]:0);
+ let m=tile?Math.max(1,Math.ceil(rem/maxG-1e-9)):Math.max(1,Math.floor(rem/minG+1e-9));
+ if(rem/m>maxG+1e-9)m++;
+ const jl=xs.map(x=>x/c),sj=sum(jl),jN=8*j,mN=2*(m-1),tieN=m-1,tieL=ub/2;
+ const per=2*(ua+ub),tot=sj*8+mN*main+4*hip+r+per+tieN*tieL;
+ const shop=v("SR"),pipes=Math.ceil(tot/shop-1e-9);
+ const rp=`${$("RP1").value} × ${$("RP2").value} ${LB[$("uRP1").value]}`;
+ let h=`<div class="k"><span>പുറം അളവ്</span><b>${f(a)} × ${f(b)}</b></div><div class="k"><span>ഉത്തരം</span><b>${f(ua)} × ${f(ub)}</b></div><div class="k"><span>മോന്തായം</span><b>${f(r)}</b></div><div class="k"><span>ഉയരം (ഉത്തരത്തിൽ നിന്ന്)</span><b>${f(ub/2*t)}</b></div>`;
+ let rows=jl.map((x,i)=>`<tr><td>${i+1}-ാമത്തെ പറ്റ് കഴുക്കോൽ<br><small>മൂലയിൽ നിന്ന് ${f(xs[i])}</small></td><td>8</td><td>${f(x)}</td><td>${f(x*8)}</td></tr>`).join("");
+ rows+=`<tr><td>മെയിൻ കഴുക്കോൽ</td><td>${mN}</td><td>${f(main)}</td><td>${f(mN*main)}</td></tr><tr><td>മൂല കഴുക്കോൽ</td><td>4</td><td>${f(hip)}</td><td>${f(4*hip)}</td></tr><tr><td>മോന്തായം</td><td>1</td><td>${f(r)}</td><td>${f(r)}</td></tr><tr><td>ഉത്തരം ചുറ്റളവ്</td><td>1</td><td>${f(per)}</td><td>${f(per)}</td></tr><tr><td>ബന്ധിപ്പിക്കുന്ന കഷണം</td><td>${tieN}</td><td>${f(tieL)}</td><td>${f(tieN*tieL)}</td></tr>`;
+ h+=`<h3>കഴുക്കോലുകൾ</h3><table><tr><th>ഇനം</th><th>എണ്ണം</th><th>നീളം</th><th>ആകെ</th></tr>${rows}</table><p><small>വീതി വശം: ${n} ഗ്യാപ്പ് × ${f(gw)}. നീളം വശം: ഇടയിൽ ${m} ഗ്യാപ്പ് × ${f(rem/m)}.</small></p><div class="k"><span>ആകെ നീളം</span><b>${f(tot)}</b></div><div class="k"><span>${rp} പൈപ്പ് (${f(shop)})</span><b class="big">${pipes} എണ്ണം</b></div>`;
+ const hr=r+4*hip;
+ if(tile){
+  if($("pT").checked){
+   const Ls=main*12,w1=v("w1")*12,wL=v("wL")*12,wi=v("wi")*12,d=v("dL")*12,g1=v("g1")*12;
+   const g1i=$("mg1").value=="in"?g1:g1-w1,s2=w1+g1i,Uu=Ls-d,D=Uu-wi-s2;
+   const mode=$("mvT").value,val=parseFloat($("vT").value);
+   if(!(D>0&&val>0)){res.innerHTML=h+'<p class="msg">പട്ടികയുടെ അളവുകൾ പരിശോധിക്കൂ.</p>';return;}
+   let mm;if(mode=="count")mm=Math.max(0,Math.round(val));else{const Pt=v("vT")*12+(mode=="in"?wi:0);mm=Math.max(0,Math.ceil(D/Pt-1e-9)-1);}
+   const P=D/(mm+1),cs=[w1/2,s2+wi/2];for(let i=1;i<=mm;i++)cs.push(s2+i*P+wi/2);cs.push(Uu-wL/2);
+   const pt=purlin(cs,Ls,a,b),pp=Math.ceil(pt/v("SPT")-1e-9);
+   const tiles=Math.ceil(pt/v("tw")-1e-9),ct=Math.ceil(hr/v("cl")-1e-9);
+   h+=`<h3>പട്ടിക</h3><div class="k"><span>ആകെ പട്ടിക (ഒന്നാമത്, രണ്ടാമത്, ഇടയിൽ ${mm}, അവസാനത്തേത്)</span><b>${cs.length}</b></div><div class="k"><span>ആകെ പട്ടിക നീളം</span><b>${f(pt)}</b></div><div class="k"><span>പട്ടിക പൈപ്പ് (${f(v("SPT"))})</span><b class="big">${pp} എണ്ണം</b></div><h3>തോത് അളവുകൾ</h3><table><tr><th>ഭാഗം</th><th>ഉള്ളിൽ→ഉള്ളിലേക്ക്</th><th>പുറത്ത്→ഉള്ളിലേക്ക്</th></tr><tr><td>ഒന്നാമത്→രണ്ടാമത്</td><td>${f(g1i/12)}</td><td>${f((g1i+w1)/12)}</td></tr><tr><td>ഇടയിലുള്ളവ</td><td>${f((P-wi)/12)}</td><td>${f(P/12)}</td></tr><tr><td>അവസാനത്തേത്</td><td>${f((P-wL)/12)}</td><td>${f(P/12)}</td></tr></table><h3>ഓട്</h3><div class="k"><span>ഓട്</span><b class="big">${tiles}</b></div><div class="k"><span>മൂല ഓട്</span><b class="big">${ct}</b></div>`;
+  }
+ }else{
+  const Ls=main*12,wp=v("wp")*12,dT=v("sd")*12,D=Ls-wp-dT,mode=$("mvS").value,val=parseFloat($("vS").value);
+  if(!(D>0&&val>0)){res.innerHTML=h+'<p class="msg">പട്ടികയുടെ അളവുകൾ പരിശോധിക്കൂ.</p>';return;}
+  let nn;if(mode=="count")nn=Math.max(1,Math.round(val)-1);else{const Pt=v("vS")*12+(mode=="in"?wp:0);nn=Math.max(1,Math.ceil(D/Pt-1e-9));}
+  const P=D/nn,cs=[];for(let i=0;i<=nn;i++)cs.push(Ls-(dT+i*P+wp/2));
+  const pt=purlin(cs,Ls,a,b),pp=Math.ceil(pt/v("SPS")-1e-9);
+  const sl=main+v("pj"),ps=Math.ceil(a/v("sw")-1e-9),eff=v("rl")-v("ro"),rc=Math.ceil(hr/eff-1e-9);
+  h+=`<h3>പട്ടിക</h3><div class="k"><span>ഓരോ ചരിവിലും പട്ടിക</span><b>${nn+1}</b></div><div class="k"><span>ഗ്യാപ്പ് ഉള്ളിൽ→ഉള്ളിലേക്ക് / പുറത്ത്→ഉള്ളിലേക്ക്</span><b>${f((P-wp)/12)} / ${f(P/12)}</b></div><div class="k"><span>ആകെ പട്ടിക നീളം</span><b>${f(pt)}</b></div><div class="k"><span>പട്ടിക പൈപ്പ് (${f(v("SPS"))})</span><b class="big">${pp} എണ്ണം</b></div><h3>ഷീറ്റ്</h3><div class="k"><span>ഷീറ്റിന്റെ നീളം</span><b>${f(sl)}</b></div><div class="k"><span>ഒരു വശത്ത് × 2 വശം</span><b>${ps} × 2</b></div><div class="k"><span>ആകെ ഷീറ്റ്</span><b class="big">${ps*2}</b></div><h3>റിഡ്ജ്</h3><div class="k"><span>മോന്തായം + 4 മൂല</span><b>${f(hr)}</b></div><div class="k"><span>മേഞ്ഞ ശേഷമുള്ള നീളം</span><b>${f(eff)}</b></div><div class="k"><span>ആകെ റിഡ്ജ് ഷീറ്റ്</span><b class="big">${rc}</b></div>`;
+ }
+ res.innerHTML=h;
+}
+setType(true);
+</script>
+</body>
+</html>
